@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจัดการและจ่ายเงินค่าห้อง ม.5/3</title>
+  <!-- โหลด Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- โหลดฟอนต์ภาษาไทย Prompt และ Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Sarabun', 'sans-serif'],
+            body: ['Sarabun', 'Prompt', 'sans-serif'],
+          },
+          colors: {
+            kplus: {
+              green: '#00A950',
+              dark: '#007A3D',
+              light: '#E6F7EE',
+            },
+            thaiqr: {
+              blue: '#1E466E',
+              light: '#EBF3FA',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+      background-color: #F4F7FA;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar สำหรับตารางแนวนอน */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box แจ้งเตือนแทน alert() -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- แถบสถานะโหมดเหรัญญิก (แสดงเฉพาะเมื่อปลดล็อกสิทธิ์เหรัญญิกแล้ว) -->
+  <div id="treasurer-active-bar" class="hidden bg-amber-400 text-slate-950 px-4 py-2 text-xs sm:text-sm font-semibold shadow-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse"></span>
+        <span>โหมดเหรัญญิกเฉพาะฉัน (ปลดล็อกสิทธิ์แก้ไขจำนวนเงินและอนุมัติสลิปแล้ว)</span>
+        <span id="owner-uid-badge" class="hidden md:inline-block text-[11px] bg-black/10 px-2 py-0.5 rounded-md font-mono"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openChangePasswordModal()" class="px-2.5 py-1 rounded-lg bg-slate-900/10 hover:bg-slate-900/20 text-slate-900 text-xs font-bold transition-all">
+          เปลี่ยนรหัสผ่าน
+        </button>
+        <button type="button" onclick="logoutTreasurer()" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>ล็อกออกจากโหมดเหรัญญิก</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header แถบด้านบน -->
+  <header class="bg-gradient-to-r from-[#1E466E] via-[#135D66] to-[#00A950] text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 sm:py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-xl font-bold tracking-tight">ระบบจัดการและจ่ายเงินค่าห้อง ม.5/3</h1>
+              <span id="sync-status-pill" class="text-[11px] font-medium bg-white/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>
+                <span>กำลังเชื่อมต่อ...</span>
+              </span>
+            </div>
+            <p class="text-xs text-white/85">สมาชิกห้องดูยอดและส่งสลิปได้ทุกคน • เฉพาะเหรัญญิกเท่านั้นที่แก้ยอดและอนุมัติได้</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- เมนูนำทาง + ปุ่มเข้าสู่ระบบเหรัญญิก -->
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex-1 sm:flex-none grid grid-cols-2 sm:flex bg-black/20 p-1 rounded-2xl backdrop-blur-sm border border-white/10">
+          <button onclick="switchTab('pay')" id="tab-btn-pay" class="tab-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 bg-white text-[#1E466E] shadow-sm">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+            <span>จ่ายเงินค่าห้อง</span>
+          </button>
+          <button onclick="switchTab('overview')" id="tab-btn-overview" class="tab-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 text-white/90 hover:text-white">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>เช็กยอดทั้งห้อง</span>
+          </button>
+          <!-- แท็บเหรัญญิก (จะแสดงเมื่อล็อกอินเหรัญญิกแล้ว) -->
+          <button onclick="switchTab('treasurer')" id="tab-btn-treasurer" class="hidden col-span-2 sm:col-span-1 tab-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all items-center justify-center gap-1.5 text-white/90 hover:text-white">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span>จัดการยอด (เหรัญญิก)</span>
+            <span id="pending-badge" class="hidden ml-0.5 bg-amber-400 text-slate-900 text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+          </button>
+        </nav>
+
+        <!-- ปุ่มเข้าสู่ระบบเหรัญญิก (แสดงเมื่ออยู่ในโหมดสมาชิกทั่วไป) -->
+        <button
+          type="button"
+          id="header-login-btn"
+          onclick="openTreasurerLoginModal()"
+          class="px-3.5 py-2 rounded-2xl bg-slate-900/35 hover:bg-slate-900/55 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all relative"
+        >
+          <svg class="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>เข้าสู่ระบบเหรัญญิก</span>
+          <span id="login-btn-pending-dot" class="hidden w-2 h-2 rounded-full bg-amber-400"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- แบนเนอร์แจ้งสิทธิ์โหมดสมาชิกห้อง (Read-Only Protection) -->
+    <div id="public-security-banner" class="mb-5 bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2.5 text-slate-700">
+        <span class="w-8 h-8 rounded-xl bg-blue-50 text-[#1E466E] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </span>
+        <span>
+          <strong>โหมดสมาชิกห้อง ม.5/3:</strong> ดูยอดค้างและส่งสลิปโอนเงินได้ทุกคน (ล็อกสิทธิ์แก้ไขตัวเลขไว้เฉพาะเหรัญญิก ป้องกันการแก้ยอดเอง)
+        </span>
+      </div>
+      <span class="text-xs text-slate-500 shrink-0">ส่งสลิปแล้วจะขึ้นสถานะ <strong class="text-amber-700">รอตรวจสอบ</strong> จนกว่าเหรัญญิกจะอนุมัติ</span>
+    </div>
+
+    <!-- ==================== แท็บ 1: จ่ายเงินค่าห้อง ==================== -->
+    <section id="section-pay" class="space-y-6">
+      <!-- กล่องค้นหาและเลือกรายชื่อนักเรียน -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-end gap-4">
+          <div class="flex-1">
+            <label for="student-search" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              1. ค้นหาชื่อ / ชื่อเล่น / เลขที่ของคุณ (เลขที่ 1–40)
+            </label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+              <input
+                type="text"
+                id="student-search"
+                placeholder="พิมพ์เลขที่, ชื่อจริง หรือชื่อเล่น เช่น 1, จ้าว, พลอย, แป้ง..."
+                class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 focus:border-[#00A950] focus:ring-2 focus:ring-[#00A950]/20 outline-none text-sm sm:text-base transition-all"
+                oninput="handleSearchInput()"
+              />
+              <button
+                type="button"
+                id="clear-search-btn"
+                onclick="clearSearch()"
+                class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
+                title="ล้างคำค้นหา"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="md:w-80">
+            <label for="student-select" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              หรือเลือกจากรายชื่อทั้งหมด
+            </label>
+            <select
+              id="student-select"
+              onchange="selectStudentById(Number(this.value))"
+              class="w-full py-3 px-3.5 rounded-xl border border-slate-300 bg-white focus:border-[#1E466E] focus:ring-2 focus:ring-[#1E466E]/20 outline-none text-sm sm:text-base transition-all"
+            ></select>
+          </div>
+        </div>
+
+        <!-- ผลการค้นหาแบบปุ่มกดด่วน -->
+        <div id="search-results-pills" class="mt-3 flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- พื้นที่แสดงข้อมูลของนักเรียนที่เลือก + QR Code -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- ฝั่งซ้าย (7 คอลัมน์): การ์ดสถานะ + ตารางเลือกสัปดาห์ -->
+        <div class="lg:col-span-7 space-y-6">
+          
+          <!-- การ์ดสรุปสถานะรายบุคคล -->
+          <div id="student-status-card" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+            <!-- Render โดย JS -->
+          </div>
+
+          <!-- ตารางเลือกสัปดาห์ที่ต้องการชำระ (Week 1 - Week 20) -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold text-slate-800">2. เลือกสัปดาห์ที่ต้องการชำระ</h3>
+                <p class="text-xs sm:text-sm text-slate-500">W1–W4 สัปดาห์ละ 10 บ. | W5–W20 สัปดาห์ละ 15 บ. (เต็ม 280 บ.)</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onclick="selectAllUnpaidWeeks()"
+                  class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#00A950] hover:bg-[#007A3D] text-white shadow-sm transition-all active:scale-95"
+                >
+                  เลือกค้างชำระทั้งหมด
+                </button>
+                <button
+                  type="button"
+                  onclick="clearSelectedWeeks()"
+                  class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all"
+                >
+                  ล้างที่เลือก
+                </button>
+              </div>
+            </div>
+
+            <!-- คำอธิบายสีสถานะ -->
+            <div class="flex flex-wrap items-center gap-2.5 text-xs mb-4 pb-3 border-b border-slate-100">
+              <span class="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> จ่ายครบแล้ว
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-amber-800 bg-amber-100/80 px-2.5 py-1 rounded-lg border border-amber-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> รอเหรัญญิกตรวจสอบ
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-orange-800 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span> จ่ายบางส่วน
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ค้างชำระ (กดติ๊กเลือก)
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-400 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> เลือกจ่ายรอบนี้
+              </span>
+            </div>
+
+            <!-- Grid Week 1 - Week 20 -->
+            <div id="weeks-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+              <!-- Render โดย JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ฝั่งขวา (5 คอลัมน์): กล่องชำระเงินพร้อมรูป qr_embedded.jpg และฟอร์มแจ้งโอน -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <!-- แถบหัวกล่องโอนเงิน -->
+            <div class="bg-[#1E466E] text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-base sm:text-lg">3. สแกน QR Code เพื่อโอนเงิน</h3>
+                <p class="text-xs text-blue-100">ใช้รูปต้นฉบับจากบัญชีเหรัญญิกโดยตรง</p>
+              </div>
+              <span class="bg-[#00A950] text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+                PromptPay
+              </span>
+            </div>
+
+            <div class="p-5 space-y-5">
+              <!-- สรุปยอดที่ต้องโอนรอบนี้ (ล็อกอัตโนมัติ ห้ามพิมพ์เลขเอง) -->
+              <div class="bg-gradient-to-br from-[#EBF3FA] to-[#E6F7EE] rounded-2xl p-4 border border-teal-200/80 text-center">
+                <p class="text-xs sm:text-sm font-medium text-slate-600">ยอดเงินที่ต้องโอนรอบนี้ (คำนวณอัตโนมัติ)</p>
+                <div class="text-3xl sm:text-4xl font-extrabold text-[#1E466E] my-1">
+                  <span id="pay-amount-display">0</span> <span class="text-lg font-bold text-slate-700">บาท</span>
+                </div>
+                <p id="pay-weeks-summary" class="text-xs sm:text-sm text-teal-800 font-medium">
+                  กรุณาเลือกสัปดาห์ที่ต้องการชำระทางด้านซ้าย
+                </p>
+              </div>
+
+              <!-- รูปภาพ QR Code ต้นฉบับ qr_embedded.jpg (ห้ามสร้างใหม่เด็ดขาด) -->
+              <div class="flex flex-col items-center">
+                <div class="w-full max-w-[300px] rounded-2xl overflow-hidden border-2 border-slate-200 shadow-md bg-white">
+                  <img
+                    id="qr-image-display"
+                    src="qr_embedded.jpg"
+                    alt="Thai QR Payment PromptPay ด.ช. พีรภัทร จันริโส"
+                    class="w-full h-auto block object-contain"
+                    onerror="handleQrImageError(this)"
+                  />
+                </div>
+                <div id="qr-fallback-notice" class="hidden mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+                  ไม่พบไฟล์ <code>qr_embedded.jpg</code> ในโฟลเดอร์เดียวกัน สามารถกดปุ่ม "อัปโหลดรูป QR (กรณีเปิดไฟล์แยกโฟลเดอร์)" ด้านล่างเพื่อเลือกรูป QR ต้นฉบับจากเครื่องได้ทันที
+                </div>
+
+                <!-- ปุ่มบันทึกรูป QR Code และปุ่มสำรองอัปโหลดรูป QR -->
+                <div class="w-full max-w-[340px] grid grid-cols-1 gap-2 mt-3.5">
+                  <a
+                    id="download-qr-btn"
+                    href="qr_embedded.jpg"
+                    download="QR_ค่าห้อง5_3_พีรภัทร.jpg"
+                    onclick="notifyQrDownload()"
+                    class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#00A950] hover:bg-[#007A3D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all text-center"
+                  >
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>บันทึกรูป QR Code</span>
+                  </a>
+
+                  <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium cursor-pointer transition-all text-center">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>อัปโหลดรูป QR (กรณีเปิดไฟล์แยกโฟลเดอร์)</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="handleCustomQrUpload(event)" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- รายละเอียดบัญชีประกอบใต้ภาพตรงตามรูปต้นฉบับ -->
+              <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-2 text-xs sm:text-sm">
+                <div class="flex justify-between items-center pb-2 border-b border-slate-200/70">
+                  <span class="text-slate-500">ชื่อบัญชี:</span>
+                  <span class="font-bold text-slate-800">ด.ช. พีรภัทร จันริโส</span>
+                </div>
+                <div class="flex justify-between items-start gap-2 pb-2 border-b border-slate-200/70">
+                  <span class="text-slate-500 shrink-0">บัญชี K+:</span>
+                  <span class="font-semibold text-slate-800 text-right">xxx-x-x5899-x <span class="block text-xs font-normal text-[#00A950]">(PromptPay รับเงินได้จากทุกธนาคาร)</span></span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500">เลขที่อ้างอิง:</span>
+                  <span class="font-mono font-semibold text-slate-700">004999164789868</span>
+                </div>
+              </div>
+
+              <!-- กล่องคัดลอกข้อความแจ้งโอน -->
+              <div class="space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-600">ข้อความสำหรับบันทึกช่วยจำ / ส่งแจ้งในแชทกลุ่ม</label>
+                <div class="flex items-stretch gap-2">
+                  <input
+                    type="text"
+                    id="transfer-note-input"
+                    readonly
+                    class="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-700 font-medium outline-none"
+                  />
+                  <button
+                    type="button"
+                    onclick="copyTransferNote()"
+                    class="px-3.5 py-2 rounded-xl bg-[#1E466E] hover:bg-[#153454] text-white text-xs sm:text-sm font-semibold shrink-0 transition-all active:scale-95"
+                  >
+                    คัดลอก
+                  </button>
+                </div>
+              </div>
+
+              <!-- ฟอร์มส่งหลักฐานการโอนเงิน -->
+              <form onsubmit="submitPaymentReport(event)" class="pt-4 border-t border-slate-200 space-y-3.5">
+                <h4 class="font-bold text-sm sm:text-base text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#00A950]"></span>
+                  4. ส่งหลักฐานการโอนเงิน
+                </h4>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">เวลาที่โอนเงิน *</label>
+                    <input
+                      type="time"
+                      id="transfer-time"
+                      required
+                      class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-[#00A950] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">เลขท้ายอ้างอิงสลิป (ถ้ามี)</label>
+                    <input
+                      type="text"
+                      id="transfer-ref-tail"
+                      maxlength="12"
+                      placeholder="เช่น 89868 หรือ 4 ตัวท้าย"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-[#00A950] outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">อัปโหลดรูปสลิปโอนเงิน *</label>
+                  <input
+                    type="file"
+                    id="slip-file-input"
+                    accept="image/*"
+                    required
+                    onchange="previewSlipImage(event)"
+                    class="w-full text-xs text-slate-600 file:mr-2.5 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-[#007A3D] hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl p-1"
+                  />
+                </div>
+
+                <!-- พรีวิวสลิป -->
+                <div id="slip-preview-box" class="hidden relative bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center">
+                  <img id="slip-preview-img" src="" alt="ตัวอย่างสลิป" class="max-h-44 mx-auto rounded-lg object-contain" />
+                  <button type="button" onclick="clearSlipPreview()" class="mt-1.5 text-xs text-rose-600 hover:underline font-medium">ลบรูปสลิป</button>
+                </div>
+
+                <button
+                  type="submit"
+                  id="submit-slip-btn"
+                  class="w-full py-3 rounded-xl bg-gradient-to-r from-[#00A950] to-[#007A3D] hover:from-[#009446] hover:to-[#006633] text-white font-bold text-sm sm:text-base shadow-md transition-all active:scale-[0.99]"
+                >
+                  ส่งหลักฐานการโอนเงิน
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- ประวัติการส่งสลิปของนักเรียนคนนี้ -->
+          <div id="student-history-box" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h4 class="font-bold text-sm text-slate-800 mb-3">ประวัติการส่งสลิปของเลขที่นี้</h4>
+            <div id="student-history-list" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== แท็บ 2: ตารางเช็กยอดทั้งห้อง ==================== -->
+    <section id="section-overview" class="hidden space-y-6">
+      <!-- การ์ดสถิติรวม -->
+      <div id="overview-stats-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <!-- Render โดย JS -->
+      </div>
+
+      <!-- ตัวกรองและค้นหาในตาราง -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2" id="overview-filter-buttons">
+            <button onclick="setOverviewFilter('all')" data-filter="all" class="filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1E466E] text-white transition-all">
+              ทั้งหมด (40)
+            </button>
+            <button onclick="setOverviewFilter('unpaid')" data-filter="unpaid" class="filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+              ค้างชำระ
+            </button>
+            <button onclick="setOverviewFilter('paid280')" data-filter="paid280" class="filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+              จ่ายครบ 280 บ.
+            </button>
+            <button onclick="setOverviewFilter('pending')" data-filter="pending" class="filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+              รอตรวจสอบสลิป
+            </button>
+            <button onclick="setOverviewFilter('special')" data-filter="special" class="filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+              จ่ายไม่เต็ม / เว้นช่อง
+            </button>
+          </div>
+
+          <div class="w-full lg:w-64">
+            <input
+              type="text"
+              id="overview-search-input"
+              oninput="renderOverviewTable()"
+              placeholder="ค้นหาชื่อ / เลขที่ ในตาราง..."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-[#1E466E] outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- ตารางรายชื่อ 40 คน เลื่อนแนวนอนได้ + Sticky คอลัมน์เลขที่และชื่อ -->
+        <div class="table-scroll overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm whitespace-nowrap">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th class="sticky left-0 z-20 bg-slate-100 px-3 py-3 font-bold text-center w-12 border-r border-slate-200">เลขที่</th>
+                <th class="sticky left-12 z-20 bg-slate-100 px-3 py-3 font-bold min-w-[190px] sm:min-w-[230px] border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">ชื่อ-นามสกุล (ชื่อเล่น)</th>
+                <th class="px-3 py-3 font-bold text-right bg-emerald-50/70 text-emerald-900">จ่ายแล้ว</th>
+                <th class="px-3 py-3 font-bold text-right bg-rose-50/70 text-rose-900 border-r border-slate-200">ค้างจ่าย</th>
+                <!-- หัวคอลัมน์ W1 - W20 -->
+                <th class="px-2 py-2.5 text-center font-semibold">W1<span class="block text-[10px] font-normal text-slate-400">10บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W2<span class="block text-[10px] font-normal text-slate-400">10บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W3<span class="block text-[10px] font-normal text-slate-400">10บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W4<span class="block text-[10px] font-normal text-slate-400">10บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W5<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W6<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W7<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W8<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W9<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W10<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W11<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W12<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W13<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W14<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W15<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W16<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W17<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W18<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W19<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-2 py-2.5 text-center font-semibold">W20<span class="block text-[10px] font-normal text-slate-400">15บ.</span></th>
+                <th class="px-3 py-3 text-center font-bold">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="overview-table-body" class="divide-y divide-slate-100 bg-white">
+              <!-- Render โดย JS -->
+            </tbody>
+            <tfoot id="overview-table-foot" class="bg-slate-50 font-bold text-slate-800 border-t-2 border-slate-300">
+              <!-- Render โดย JS -->
+            </tfoot>
+          </table>
+        </div>
+        <p class="text-xs text-slate-400">* ช่องสีเหลืองมีเครื่องหมาย <span class="text-amber-700 font-semibold">รอตรวจ</span> คือรายการที่ส่งสลิปเข้ามาแล้วแต่เหรัญญิกยังไม่ได้กดอนุมัติ</p>
+      </div>
+    </section>
+
+    <!-- ==================== แท็บ 3: โหมดเหรัญญิกเฉพาะฉัน (ซ่อนไว้เมื่อไม่ได้ล็อกอิน) ==================== -->
+    <section id="section-treasurer" class="hidden space-y-6">
+      <!-- แบนเนอร์แจ้งรหัสเริ่มต้นและความปลอดภัย -->
+      <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-bold">ความปลอดภัย 2 ชั้น</span>
+            <h3 class="font-bold text-sm sm:text-base text-slate-800">ยินดีต้อนรับเข้าสู่โหมดเหรัญญิกเฉพาะฉัน</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600">
+            รหัสผ่านเริ่มต้นคือ <code class="bg-white px-2 py-0.5 rounded border border-amber-300 font-bold text-slate-900">535899</code> แนะนำให้กดเปลี่ยนเป็นรหัสผ่านส่วนตัวของคุณทันที เพื่อป้องกันไม่ให้ผู้อื่นเข้าแก้ไขตัวเลขเงินห้อง
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="openChangePasswordModal()"
+          class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shrink-0 transition-all"
+        >
+          เปลี่ยนรหัสผ่านส่วนตัว
+        </button>
+      </div>
+
+      <!-- แถบเครื่องมือ Export CSV, Google Apps Script และ Reset -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">แผงควบคุมเหรัญญิก ม.5/3</h2>
+          <p class="text-xs sm:text-sm text-slate-500">อนุมัติสลิป แก้ไขยอดรายสัปดาห์ ตรวจสอบ Audit Log และส่งออกข้อมูลลง Google Sheets</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onclick="exportToCSV()"
+            class="px-4 py-2.5 rounded-xl bg-[#00A950] hover:bg-[#007A3D] text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export CSV (เงินห้อง5.3)</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openAppsScriptModal()"
+            class="px-4 py-2.5 rounded-xl bg-[#1E466E] hover:bg-[#153454] text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            <span>โค้ดเชื่อม Google Sheets (Code.gs)</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openResetModal()"
+            class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>รีเซ็ตข้อมูลตั้งต้น</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. คิวตรวจสอบและอนุมัติสลิป -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
+            <span>1. คิวตรวจสอบและอนุมัติสลิปโอนเงิน</span>
+            <span id="treasurer-pending-count" class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0 รายการรอตรวจ</span>
+          </h3>
+        </div>
+        <div id="pending-reports-container" class="space-y-3">
+          <!-- Render โดย JS -->
+        </div>
+      </div>
+
+      <!-- 2. ตารางแก้ไขจำนวนเงินรายบุคคล (คลิกที่ช่อง Week 1-20 เพื่อแก้ไขตัวเลขได้ทันที) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-base text-slate-800">2. ตารางแก้ไขจำนวนเงินรายบุคคล (เฉพาะเหรัญญิก)</h3>
+            <p class="text-xs text-slate-500">เลือกนักเรียนแล้วคลิกแก้ไขตัวเลขช่อง Week 1–20 ได้โดยตรง (ทุกการแก้ไขจะถูกบันทึกลง Audit Log)</p>
+          </div>
+          <select
+            id="treasurer-student-select"
+            onchange="renderTreasurerEditor()"
+            class="sm:w-80 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-[#1E466E]"
+          ></select>
+        </div>
+
+        <div id="treasurer-editor-panel" class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200">
+          <!-- Render โดย JS -->
+        </div>
+      </div>
+
+      <!-- 3. ประวัติการแก้ไขยอดเงิน (Audit Log) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-base text-slate-800">3. ประวัติการแก้ไขยอดเงิน (Audit Log)</h3>
+            <p class="text-xs text-slate-500">บันทึกทุกการอนุมัติสลิปและการแก้ไขตัวเลขรายสัปดาห์ เพื่อความโปร่งใส ตรวจสอบย้อนหลังได้ 100%</p>
+          </div>
+          <span id="audit-log-count" class="text-xs font-semibold text-slate-500">0 รายการ</span>
+        </div>
+        <div id="audit-log-container" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50">
+          <!-- Render โดย JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== Modal 1: เข้าสู่ระบบเหรัญญิก (SHA-256 + Lockout 60s) ==================== -->
+  <div id="treasurer-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-800">ยืนยันตัวตนเหรัญญิก ม.5/3</h3>
+            <p class="text-xs text-slate-500">ตรวจสอบรหัสผ่านด้วย SHA-256 Hash</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeTreasurerLoginModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+
+      <form onsubmit="handleTreasurerLoginSubmit(event)" class="space-y-4">
+        <div>
+          <label for="treasurer-password-input" class="block text-xs font-semibold text-slate-700 mb-1.5">กรอกรหัสผ่านเหรัญญิก</label>
+          <input
+            type="password"
+            id="treasurer-password-input"
+            required
+            autocomplete="current-password"
+            placeholder="กรอกรหัสผ่านของคุณ..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#1E466E] focus:ring-2 focus:ring-[#1E466E]/20 outline-none text-sm"
+          />
+          <p id="login-error-msg" class="hidden mt-1.5 text-xs text-rose-600 font-medium"></p>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeTreasurerLoginModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            id="treasurer-login-submit-btn"
+            class="px-5 py-2 rounded-xl bg-[#1E466E] hover:bg-[#153454] text-white text-sm font-semibold shadow-sm transition-all"
+          >
+            ปลดล็อกโหมดเหรัญญิก
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 2: เปลี่ยนรหัสผ่านเหรัญญิก ==================== -->
+  <div id="change-password-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-slate-800">เปลี่ยนรหัสผ่านเหรัญญิก</h3>
+        <button type="button" onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form onsubmit="handleChangePasswordSubmit(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านเดิม</label>
+          <input type="password" id="old-pass-input" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E466E]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+          <input type="password" id="new-pass-input" required minlength="4" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E466E]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่อีกครั้ง</label>
+          <input type="password" id="confirm-new-pass-input" required minlength="4" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1E466E]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#00A950] hover:bg-[#007A3D] text-white text-sm font-semibold">บันทึกรหัสผ่านใหม่</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 3: ปฏิเสธสลิปพร้อมระบุเหตุผล ==================== -->
+  <div id="reject-slip-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-rose-700">ปฏิเสธรายการแจ้งโอนเงิน</h3>
+        <button type="button" onclick="closeRejectSlipModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <form onsubmit="confirmRejectSlip(event)" class="space-y-3.5">
+        <input type="hidden" id="reject-report-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ระบุเหตุผลที่ปฏิเสธ (เพื่อนจะเห็นข้อความนี้)</label>
+          <input
+            type="text"
+            id="reject-reason-input"
+            required
+            placeholder="เช่น สลิปซ้ำ / ยอดโอนไม่ตรง / รูปสลิปไม่ชัดเจน"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-rose-500"
+          />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeRejectSlipModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">ยืนยันปฏิเสธสลิป</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 4: ยืนยันรีเซ็ตข้อมูล ==================== -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800">ยืนยันการรีเซ็ตข้อมูลตั้งต้น?</h3>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        การดำเนินการนี้จะคืนค่าตัวเลขทั้ง 40 คนกลับเป็นข้อมูลตั้งต้นจาก Google Sheets <strong>"เงินห้อง5.3"</strong> (ยอดรวม 7,750 บาท) และบันทึกลง Audit Log
+      </p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">
+          ยกเลิก
+        </button>
+        <button type="button" onclick="confirmResetData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">
+          ยืนยันรีเซ็ตข้อมูล
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 5: ดูรูปสลิปขนาดใหญ่ ==================== -->
+  <div id="slip-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeSlipModal()">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h4 class="font-bold text-sm text-slate-800">หลักฐานสลิปโอนเงิน</h4>
+        <button type="button" onclick="closeSlipModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <img id="slip-modal-img" src="" alt="สลิปโอนเงิน" class="w-full max-h-[70vh] object-contain rounded-xl border border-slate-200" />
+    </div>
+  </div>
+
+  <!-- ==================== Modal 6: โค้ด Google Apps Script (Code.gs) ==================== -->
+  <div id="apps-script-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-800">คู่มือ & โค้ดเชื่อมต่อ Google Sheets จริง (Code.gs)</h3>
+          <p class="text-xs text-slate-500">ตรวจสอบรหัสผ่านเหรัญญิกฝั่ง Server-Side ก่อนเขียนลงชีต "เงินห้อง5.3"</p>
+        </div>
+        <button type="button" onclick="closeAppsScriptModal()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+
+      <div class="text-xs text-slate-600 bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-1">
+        <p><strong>วิธีใช้งาน:</strong> เปิดไฟล์ Google Sheets <strong>"เงินห้อง5.3"</strong> → เมนู <strong>ส่วนขยาย (Extensions)</strong> → <strong>Apps Script</strong> → วางโค้ดด้านล่างลงในไฟล์ <code>Code.gs</code> แล้วกด Deploy เป็น Web App</p>
+      </div>
+
+      <textarea
+        id="apps-script-code-area"
+        readonly
+        class="w-full flex-1 min-h-[240px] font-mono text-xs bg-slate-900 text-emerald-300 p-4 rounded-xl outline-none resize-none"
+      ></textarea>
+
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="copyAppsScriptCode()" class="px-4 py-2 rounded-xl bg-[#00A950] hover:bg-[#007A3D] text-white text-xs sm:text-sm font-semibold">
+          คัดลอกโค้ด Code.gs
+        </button>
+        <button type="button" onclick="closeAppsScriptModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 mt-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>ระบบจัดการและจ่ายเงินค่าห้อง ม.5/3 • อัตราเก็บ W1–W4 (10 บ.) / W5–W20 (15 บ.) รวม 280 บาท/คน</p>
+      <p>บัญชีรับโอน: ด.ช. พีรภัทร จันริโส (กสิกรไทย xxx-x-x5899-x)</p>
+    </div>
+  </footer>
+
+  <!-- Firebase SDK + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, addDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. ข้อมูลตั้งต้นจริงจาก Google Sheets "เงินห้อง5.3" (ครบ 40 คน, Week 1 - 20)
+    // =========================================================================
+    const WEEKLY_RATES = [10, 10, 10, 10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15];
+    const TOTAL_TARGET_PER_STUDENT = 280;
+    const DEFAULT_TREASURER_PASS = "535899";
+
+    const INITIAL_STUDENTS = [
+      { id: 1,  name: "นายชัยวุฒิ ศรีอินทร์สุทธิ์", nickname: "จ้าว",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 2,  name: "นายพัชร ธาตุชัย",           nickname: "นิกส์",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 3,  name: "นายพิษณุ ภญาทิมาตศ์",        nickname: "ดรีม",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,5, 0,0,0,0,0] },
+      { id: 4,  name: "นายพีรภัทร จันริโส",          nickname: "โอม",      weeks: [0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] },
+      { id: 5,  name: "นายรัฐภูมิ สอนศรี",           nickname: "มิก",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 6,  name: "นายวชิรวิทย์ ด้วงธิวงศ์",       nickname: "ออมสิน",   weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 7,  name: "นายศิรภัสสร สมตน",          nickname: "นีโน่",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0,0] },
+      { id: 8,  name: "นางสาวกาญจนาภา สิงห์โตคาบแก้ว", nickname: "พลอย",  weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 9,  name: "นางสาวจิรัชยา อุดมเพชรธรากุล", nickname: "การ์ตูน", weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 10, name: "นางสาวจุไรรัตน์ จิตรจันทร์",    nickname: "แก้ม",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0] },
+      { id: 11, name: "นางสาวชนกนภา แสงแก้ว",      nickname: "เฟิร์ส",    weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 12, name: "นางสาวชนัญชิดา หลำวิลัย",     nickname: "แยม",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 13, name: "นางสาวชนากานต์ สบาย",        nickname: "เปา",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 14, name: "นางสาวชนิกานต์ หัวใจเพ็ชร",    nickname: "ชะเอม",    weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 15, name: "นางสาวช่อญดา เดชอุดมชัยกุล",  nickname: "อิม",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 16, name: "นางสาวชุติรดา เอี่ยมสอาด",    nickname: "เอิร์น",    weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 17, name: "นางสาวญาดา วิเศษภักดี",       nickname: "ปุณ",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0,0] },
+      { id: 18, name: "นางสาวณัฐกาญจน์ คุ้มด้วง",     nickname: "มะปราง",   weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15,5, 0,0,0] },
+      { id: 19, name: "นางสาวนัทธมน ศรีอยู่กลัด",     nickname: "ยิ้ม",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 20, name: "นางสาวนันทภรณ์ สารพันธ์",     nickname: "เธอ",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 21, name: "นางสาวนิภาดา พลเยี่ยม",       nickname: "โบว์",     weeks: [10,10,10,10, 15,15,15,15,15,15,15, 0,0,0,0,0,0,0,0,0] },
+      { id: 22, name: "นางสาวปวีณ์ธิดา เพชรเงิน",     nickname: "ฟ้า",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 23, name: "นางสาวผกามาศ แก้วอาสา",      nickname: "แอน",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] },
+      { id: 24, name: "นางสาวพิชดา ชาติศรี",        nickname: "พลอย",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0] },
+      { id: 25, name: "นางสาวพิมพ์สุภา คนคล่อง",     nickname: "ตอง",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 26, name: "นางสาวภริดา อินทร์สอน",      nickname: "แป้ง",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15] },
+      { id: 27, name: "นางสาวภิญญาพัชญ์ สินจรูญศักดิ์", nickname: "อุ้ม",   weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0] },
+      { id: 28, name: "นางสาวมณีรินทร์ ตะโบะ",       nickname: "มู",       weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 29, name: "นางสาวศศินันท์ ศรีคำผ่อง",    nickname: "เกรซ",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 30, name: "นางสาวศิริกานดา เนียมสุข",     nickname: "ฟ้า",      weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 31, name: "นางสาวศิวรา โพธิ์ประสิทธิ์",    nickname: "เชียร์",    weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 32, name: "นางสาวสโรชา พรมดีมิต",       nickname: "แหวว",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 33, name: "นางสาวสิรภัทร บัวฟัก",        nickname: "บุ้งกี๋",    weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0, 5, 0,0,0,0] },
+      { id: 34, name: "นางสาวสุพิชญา อินทร์อยู่",      nickname: "บิว",      weeks: [10,10,10,10, 15,15,15,15,15,15,15, 0,0,0,0,0,0,0,0,0] },
+      { id: 35, name: "นางสาวโสพิศนภา ศรัทธาธรรม",  nickname: "แป้ง",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0, 15,15,15,15,15] },
+      { id: 36, name: "นางสาวหนึ่งฤทัย คงเรือง",     nickname: "พลอย",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15, 0, 10, 0,0,0,0] },
+      { id: 37, name: "นางสาวอนุสรา สุขทวี",        nickname: "แก้ม",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 38, name: "นางสาวอรอนงค์ พลแสน",       nickname: "การ์ตูน",   weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15, 0,0,0,0,0,0,0] },
+      { id: 39, name: "นางสาวอรอุมา ภิรมย์เจียว",    nickname: "เอมี่",     weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0] },
+      { id: 40, name: "นางสาวภัสรา งามยิ่ง",        nickname: "น้ำพันซ์",  weeks: [10,10,10,10, 15,15,15,15,15,15,15,15,15,15,15, 0,0,0,0,0] }
+    ];
+
+    // =========================================================================
+    // 2. State ของระบบ และ Firebase Config
+    // =========================================================================
+    let students = JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+    let paymentReports = [];
+    let auditLogs = [];
+    let selectedStudentId = 1;
+    let selectedWeekIndices = new Set();
+    let overviewFilter = 'all';
+    let currentSlipBase64 = '';
+    let customQrDataUrl = '';
+
+    // Security & Role State
+    let isTreasurerAuthenticated = false;
+    let storedPasswordHash = '';
+    let ownerUid = '';
+    let failedLoginAttempts = 0;
+    let lockoutUntilTimestamp = 0;
+    let lockoutInterval = null;
+
+    // Firebase Instances
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudConnected = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'room53-payment-app';
+
+    // =========================================================================
+    // 3. ฟังก์ชันเข้ารหัส SHA-256 สำหรับรหัสผ่านเหรัญญิก
+    // =========================================================================
+    async function sha256Hex(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // =========================================================================
+    // 4. การเชื่อมต่อ Firebase Auth & Firestore (ซิงก์ข้อมูลออนไลน์ทุกเครื่อง)
+    // =========================================================================
+    async function initFirebaseAndData() {
+      // คำนวณ Hash รหัสผ่านเริ่มต้น (535899)
+      storedPasswordHash = await sha256Hex(DEFAULT_TREASURER_PASS);
+
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          updateSyncStatus(false, 'โหมดออฟไลน์ในเบราว์เซอร์');
+          selectStudentById(1);
+          return;
+        }
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // RULE 3: Auth ก่อนทำ Query เสมอ
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        isCloudConnected = true;
+        updateSyncStatus(true, 'ซิงก์ออนไลน์แล้ว');
+
+        // โหลดข้อมูลตั้งค่าความปลอดภัย (รหัสผ่าน SHA-256 Hash และ Owner UID)
+        const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_security', 'config');
+        const configSnap = await getDoc(configDocRef);
+        if (configSnap.exists()) {
+          const cfg = configSnap.data();
+          if (cfg.passwordHash) storedPasswordHash = cfg.passwordHash;
+          if (cfg.ownerUid) ownerUid = cfg.ownerUid;
+        } else {
+          // บันทึกค่าเริ่มต้นลง Firestore ครั้งแรก
+          await setDoc(configDocRef, {
+            passwordHash: storedPasswordHash,
+            ownerUid: '',
+            updatedAt: new Date().toISOString()
+          });
+        }
+
+        // 1) ฟังการเปลี่ยนแปลงตารางยอดเงินนักเรียนทั้ง 40 คน (Real-time)
+        const ledgerDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_ledger', 'main');
+        onSnapshot(ledgerDocRef, async (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.students) && data.students.length === 40) {
+              students = data.students;
+            }
+            if (data.customQrDataUrl) {
+              customQrDataUrl = data.customQrDataUrl;
+              document.getElementById('qr-image-display').src = customQrDataUrl;
+              document.getElementById('download-qr-btn').href = customQrDataUrl;
+              document.getElementById('qr-fallback-notice').classList.add('hidden');
+            }
+          } else {
+            // สร้างเอกสารตั้งต้นจาก Google Sheets "เงินห้อง5.3"
+            await setDoc(ledgerDocRef, {
+              students: INITIAL_STUDENTS,
+              updatedAt: new Date().toISOString()
+            });
+          }
+          refreshAllViews();
+        }, (err) => {
+          console.error('Ledger onSnapshot error:', err);
+          updateSyncStatus(false, 'เชื่อมต่อขัดข้อง');
+        });
+
+        // 2) ฟังรายการแจ้งโอนเงิน / สลิปจากเพื่อนทุกคน (RULE 2: ไม่ใช้ orderBy ใน query, เรียงใน JS)
+        const reportsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'room53_reports');
+        onSnapshot(reportsColRef, (snapshot) => {
+          const list = [];
+          snapshot.forEach(d => {
+            list.push({ docId: d.id, ...d.data() });
+          });
+          list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          paymentReports = list;
+          refreshAllViews();
+        }, (err) => {
+          console.error('Reports onSnapshot error:', err);
+        });
+
+        // 3) ฟังประวัติการแก้ไขยอดเงิน (Audit Log)
+        const auditColRef = collection(db, 'artifacts', appId, 'public', 'data', 'room53_audit_logs');
+        onSnapshot(auditColRef, (snapshot) => {
+          const logs = [];
+          snapshot.forEach(d => {
+            logs.push({ docId: d.id, ...d.data() });
+          });
+          logs.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          auditLogs = logs;
+          if (isTreasurerAuthenticated) renderAuditLogs();
+        }, (err) => {
+          console.error('Audit onSnapshot error:', err);
+        });
+
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        updateSyncStatus(false, 'โหมดออฟไลน์ในเบราว์เซอร์');
+        selectStudentById(1);
+      }
+    }
+
+    function updateSyncStatus(online, text) {
+      const pill = document.getElementById('sync-status-pill');
+      if (!pill) return;
+      pill.innerHTML = `
+        <span class="w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-300' : 'bg-amber-300'}"></span>
+        <span>${text}</span>
+      `;
+    }
+
+    async function persistStudentsToCloud() {
+      if (!isCloudConnected || !db || !currentUser) return;
+      if (!isTreasurerAuthenticated) {
+        showToast('ไม่มีสิทธิ์แก้ไขข้อมูล: เฉพาะเหรัญญิกเท่านั้น', 'error');
+        return;
+      }
+      const ledgerDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_ledger', 'main');
+      await setDoc(ledgerDocRef, {
+        students: students,
+        customQrDataUrl: customQrDataUrl || '',
+        updatedByUid: currentUser.uid,
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    async function writeAuditLog(actionType, detailText) {
+      const entry = {
+        actionType,
+        detailText,
+        actorUid: currentUser ? currentUser.uid : 'local-treasurer',
+        createdAt: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'medium' }),
+        createdAtMs: Date.now()
+      };
+      auditLogs.unshift(entry);
+      if (isTreasurerAuthenticated) renderAuditLogs();
+
+      if (isCloudConnected && db && currentUser) {
+        const auditColRef = collection(db, 'artifacts', appId, 'public', 'data', 'room53_audit_logs');
+        await addDoc(auditColRef, entry);
+      }
+    }
+
+    // =========================================================================
+    // 5. Helper คำนวณยอดเงินรายบุคคลและสถานะ Pending
+    // =========================================================================
+    function getStudentPaidTotal(student) {
+      return student.weeks.reduce((sum, val) => sum + Number(val || 0), 0);
+    }
+
+    function getStudentRemainingTotal(student) {
+      return TOTAL_TARGET_PER_STUDENT - getStudentPaidTotal(student);
+    }
+
+    function getPendingWeekSetForStudent(studentId) {
+      const pendingWeeks = new Set();
+      paymentReports.forEach(r => {
+        if (r.studentId === studentId && r.status === 'pending' && Array.isArray(r.weekIndices)) {
+          r.weekIndices.forEach(idx => pendingWeeks.add(idx));
+        }
+      });
+      return pendingWeeks;
+    }
+
+    function hasSpecialStatus(student) {
+      let seenPaidAfterZero = false;
+      let seenZero = false;
+      for (let i = 0; i < 20; i++) {
+        const paid = student.weeks[i];
+        const rate = WEEKLY_RATES[i];
+        if (paid > 0 && paid < rate) return true;
+        if (paid === 0) seenZero = true;
+        if (paid > 0 && seenZero) seenPaidAfterZero = true;
+      }
+      return seenPaidAfterZero;
+    }
+
+    function refreshAllViews() {
+      populateStudentDropdown();
+      renderStudentPaySection();
+      updatePendingBadge();
+      if (!document.getElementById('section-overview').classList.contains('hidden')) {
+        renderOverviewStats();
+        renderOverviewTable();
+      }
+      if (isTreasurerAuthenticated && !document.getElementById('section-treasurer').classList.contains('hidden')) {
+        renderPendingReports();
+        populateTreasurerDropdown();
+        renderTreasurerEditor();
+        renderAuditLogs();
+      }
+    }
+
+    // =========================================================================
+    // 6. การสลับแท็บเมนู & ระบบเข้าสู่ระบบเหรัญญิก (Role-Based Security)
+    // =========================================================================
+    function switchTab(tabName) {
+      if (tabName === 'treasurer' && !isTreasurerAuthenticated) {
+        openTreasurerLoginModal();
+        return;
+      }
+
+      const tabs = ['pay', 'overview', 'treasurer'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`section-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 bg-white text-[#1E466E] shadow-sm';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 text-white/90 hover:text-white';
+        }
+      });
+
+      if (tabName === 'overview') {
+        renderOverviewStats();
+        renderOverviewTable();
+      } else if (tabName === 'treasurer') {
+        renderPendingReports();
+        populateTreasurerDropdown();
+        renderTreasurerEditor();
+        renderAuditLogs();
+      }
+    }
+
+    function openTreasurerLoginModal() {
+      document.getElementById('treasurer-password-input').value = '';
+      document.getElementById('login-error-msg').classList.add('hidden');
+      document.getElementById('treasurer-login-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('treasurer-password-input').focus(), 100);
+    }
+
+    function closeTreasurerLoginModal() {
+      document.getElementById('treasurer-login-modal').classList.add('hidden');
+    }
+
+    function startLockoutCountdown() {
+      const errorEl = document.getElementById('login-error-msg');
+      const submitBtn = document.getElementById('treasurer-login-submit-btn');
+      const passInput = document.getElementById('treasurer-password-input');
+
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      passInput.disabled = true;
+
+      if (lockoutInterval) clearInterval(lockoutInterval);
+      lockoutInterval = setInterval(() => {
+        const remainSec = Math.ceil((lockoutUntilTimestamp - Date.now()) / 1000);
+        if (remainSec <= 0) {
+          clearInterval(lockoutInterval);
+          failedLoginAttempts = 0;
+          errorEl.classList.add('hidden');
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          passInput.disabled = false;
+        } else {
+          errorEl.textContent = `ใส่รหัสผ่านผิดครบ 5 ครั้ง ระบบล็อกชั่วคราว กรุณารออีก ${remainSec} วินาที`;
+          errorEl.classList.remove('hidden');
+        }
+      }, 500);
+    }
+
+    async function handleTreasurerLoginSubmit(event) {
+      event.preventDefault();
+      if (Date.now() < lockoutUntilTimestamp) {
+        startLockoutCountdown();
+        return;
+      }
+
+      const rawPass = document.getElementById('treasurer-password-input').value;
+      const inputHash = await sha256Hex(rawPass);
+
+      if (inputHash === storedPasswordHash) {
+        failedLoginAttempts = 0;
+        isTreasurerAuthenticated = true;
+
+        // ผูก Owner UID ครั้งแรกหากยังไม่มีการผูกบัญชีเจ้าของ
+        if (isCloudConnected && db && currentUser) {
+          const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_security', 'config');
+          if (!ownerUid) {
+            ownerUid = currentUser.uid;
+            await setDoc(configDocRef, {
+              passwordHash: storedPasswordHash,
+              ownerUid: ownerUid,
+              updatedAt: new Date().toISOString()
+            });
+          }
+          const uidBadge = document.getElementById('owner-uid-badge');
+          uidBadge.textContent = `Owner UID: ${currentUser.uid}`;
+          uidBadge.classList.remove('hidden');
+        }
+
+        // อัปเดต UI เป็นโหมดเหรัญญิก
+        document.getElementById('treasurer-active-bar').classList.remove('hidden');
+        document.getElementById('public-security-banner').classList.add('hidden');
+        document.getElementById('header-login-btn').classList.add('hidden');
+        const tabTreasurer = document.getElementById('tab-btn-treasurer');
+        tabTreasurer.classList.remove('hidden');
+        tabTreasurer.classList.add('flex');
+
+        closeTreasurerLoginModal();
+        switchTab('treasurer');
+        showToast('ปลดล็อกโหมดเหรัญญิกสำเร็จ! สามารถอนุมัติสลิปและแก้ไขยอดเงินได้แล้ว', 'success');
+      } else {
+        failedLoginAttempts++;
+        const errorEl = document.getElementById('login-error-msg');
+        if (failedLoginAttempts >= 5) {
+          lockoutUntilTimestamp = Date.now() + 60000; // ล็อก 60 วินาที
+          startLockoutCountdown();
+        } else {
+          errorEl.textContent = `รหัสผ่านไม่ถูกต้อง (พยายามผิด ${failedLoginAttempts}/5 ครั้ง)`;
+          errorEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    function logoutTreasurer() {
+      isTreasurerAuthenticated = false;
+      document.getElementById('treasurer-active-bar').classList.add('hidden');
+      document.getElementById('public-security-banner').classList.remove('hidden');
+      document.getElementById('header-login-btn').classList.remove('hidden');
+      const tabTreasurer = document.getElementById('tab-btn-treasurer');
+      tabTreasurer.classList.add('hidden');
+      tabTreasurer.classList.remove('flex');
+
+      switchTab('pay');
+      showToast('ล็อกออกจากโหมดเหรัญญิกเรียบร้อยแล้ว (กลับสู่โหมดสมาชิกห้อง)', 'info');
+    }
+
+    function openChangePasswordModal() {
+      if (!isTreasurerAuthenticated) return;
+      document.getElementById('old-pass-input').value = '';
+      document.getElementById('new-pass-input').value = '';
+      document.getElementById('confirm-new-pass-input').value = '';
+      document.getElementById('change-password-modal').classList.remove('hidden');
+    }
+
+    function closeChangePasswordModal() {
+      document.getElementById('change-password-modal').classList.add('hidden');
+    }
+
+    async function handleChangePasswordSubmit(event) {
+      event.preventDefault();
+      if (!isTreasurerAuthenticated) return;
+
+      const oldPass = document.getElementById('old-pass-input').value;
+      const newPass = document.getElementById('new-pass-input').value;
+      const confirmPass = document.getElementById('confirm-new-pass-input').value;
+
+      const oldHash = await sha256Hex(oldPass);
+      if (oldHash !== storedPasswordHash) {
+        showToast('รหัสผ่านเดิมไม่ถูกต้อง', 'error');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast('รหัสผ่านใหม่ทั้ง 2 ช่องไม่ตรงกัน', 'error');
+        return;
+      }
+
+      const newHash = await sha256Hex(newPass);
+      storedPasswordHash = newHash;
+
+      if (isCloudConnected && db && currentUser) {
+        const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_security', 'config');
+        await setDoc(configDocRef, {
+          passwordHash: storedPasswordHash,
+          ownerUid: ownerUid || currentUser.uid,
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      await writeAuditLog('SECURITY', 'เหรัญญิกเปลี่ยนรหัสผ่านส่วนตัวเรียบร้อยแล้ว');
+      closeChangePasswordModal();
+      showToast('เปลี่ยนรหัสผ่านเหรัญญิกเรียบร้อยแล้ว', 'success');
+    }
+
+    // =========================================================================
+    // 7. แท็บ 1: ค้นหา เลือกนักเรียน และเลือกสัปดาห์ชำระเงิน (Public Student Mode)
+    // =========================================================================
+    function populateStudentDropdown() {
+      const select = document.getElementById('student-select');
+      select.innerHTML = students.map(s => {
+        const rem = getStudentRemainingTotal(s);
+        const statusTxt = rem === 0 ? ' (ครบแล้ว)' : ` (ค้าง ${rem} บ.)`;
+        return `<option value="${s.id}">เลขที่ ${s.id} - ${s.name} (${s.nickname})${statusTxt}</option>`;
+      }).join('');
+      select.value = selectedStudentId;
+    }
+
+    function handleSearchInput() {
+      const input = document.getElementById('student-search');
+      const clearBtn = document.getElementById('clear-search-btn');
+      const pillsBox = document.getElementById('search-results-pills');
+      const q = input.value.trim().toLowerCase();
+
+      if (!q) {
+        clearBtn.classList.add('hidden');
+        pillsBox.innerHTML = '';
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+      const matched = students.filter(s =>
+        String(s.id) === q ||
+        s.name.toLowerCase().includes(q) ||
+        s.nickname.toLowerCase().includes(q)
+      );
+
+      if (matched.length === 0) {
+        pillsBox.innerHTML = `<span class="text-xs text-rose-500">ไม่พบรายชื่อที่ตรงกับ "${input.value}"</span>`;
+        return;
+      }
+
+      pillsBox.innerHTML = matched.slice(0, 10).map(s => {
+        const isSelected = s.id === selectedStudentId;
+        const rem = getStudentRemainingTotal(s);
+        return `
+          <button
+            type="button"
+            onclick="selectStudentById(${s.id})"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 ${
+              isSelected
+                ? 'bg-[#1E466E] text-white border-[#1E466E] shadow-xs'
+                : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+            }"
+          >
+            <span class="font-bold">#${s.id}</span>
+            <span>${s.name} (${s.nickname})</span>
+            <span class="text-[11px] px-1.5 py-0.2 rounded-md ${rem === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">
+              ${rem === 0 ? 'ครบ' : `ค้าง ${rem}บ.`}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      const exactIdMatch = students.find(s => String(s.id) === q);
+      if (exactIdMatch && exactIdMatch.id !== selectedStudentId) {
+        selectStudentById(exactIdMatch.id, false);
+      }
+    }
+
+    function clearSearch() {
+      document.getElementById('student-search').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      document.getElementById('search-results-pills').innerHTML = '';
+    }
+
+    function selectStudentById(id, refreshPills = true) {
+      selectedStudentId = id;
+      selectedWeekIndices.clear();
+      document.getElementById('student-select').value = id;
+
+      const student = students.find(s => s.id === id);
+      const pendingWeeks = getPendingWeekSetForStudent(id);
+
+      if (student) {
+        student.weeks.forEach((paid, idx) => {
+          // เลือกเฉพาะสัปดาห์ที่ยังไม่ครบและไม่ได้อยู่ในสถานะ Pending
+          if (paid < WEEKLY_RATES[idx] && !pendingWeeks.has(idx)) {
+            selectedWeekIndices.add(idx);
+          }
+        });
+      }
+
+      if (refreshPills && document.getElementById('student-search').value.trim()) {
+        handleSearchInput();
+      }
+      renderStudentPaySection();
+    }
+
+    function renderStudentPaySection() {
+      const student = students.find(s => s.id === selectedStudentId) || students[0];
+      const paidTotal = getStudentPaidTotal(student);
+      const remTotal = getStudentRemainingTotal(student);
+      const percent = Math.min(100, Math.round((paidTotal / TOTAL_TARGET_PER_STUDENT) * 100));
+      const pendingWeeks = getPendingWeekSetForStudent(student.id);
+
+      // 1. การ์ดสรุปสถานะรายบุคคล
+      const statusCard = document.getElementById('student-status-card');
+      let badgeHtml = '';
+      if (remTotal === 0) {
+        badgeHtml = `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">จ่ายครบ 20 สัปดาห์แล้ว</span>`;
+      } else if (paidTotal === 0) {
+        badgeHtml = `<span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">ยังไม่มียอดชำระ</span>`;
+      } else {
+        badgeHtml = `<span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">ค้างชำระ ${remTotal} บาท</span>`;
+      }
+
+      statusCard.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#1E466E] to-[#00A950] text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-xs">
+              ${student.id}
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg sm:text-xl font-bold text-slate-800">${student.name}</h2>
+                <span class="text-sm font-semibold text-[#007A3D] bg-[#E6F7EE] px-2.5 py-0.5 rounded-lg">(${student.nickname})</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">ชั้นมัธยมศึกษาปีที่ 5/3 • เลขที่ ${student.id}</p>
+            </div>
+          </div>
+          <div>${badgeHtml}</div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 my-4">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+            <p class="text-xs text-slate-500">เป้าหมายรวม</p>
+            <p class="text-base sm:text-lg font-bold text-slate-800 mt-0.5">280 <span class="text-xs font-normal">บ.</span></p>
+          </div>
+          <div class="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200/80">
+            <p class="text-xs text-emerald-700">ชำระแล้ว (อนุมัติ)</p>
+            <p class="text-base sm:text-lg font-bold text-emerald-700 mt-0.5">${paidTotal} <span class="text-xs font-normal">บ.</span></p>
+          </div>
+          <div class="bg-rose-50/70 rounded-xl p-3 border border-rose-200/80">
+            <p class="text-xs text-rose-700">ค้างถึง W20</p>
+            <p class="text-base sm:text-lg font-bold text-rose-700 mt-0.5">${remTotal} <span class="text-xs font-normal">บ.</span></p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1.5">
+            <span class="text-slate-600">ความคืบหน้าการชำระเงิน</span>
+            <span class="font-bold text-[#1E466E]">${percent}% (${paidTotal}/280 บาท)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
+            <div class="h-full rounded-full bg-gradient-to-r from-[#1E466E] to-[#00A950] transition-all duration-500" style="width: ${percent}%"></div>
+          </div>
+        </div>
+      `;
+
+      // 2. ตารางเลือกสัปดาห์ Week 1 - Week 20
+      const weeksGrid = document.getElementById('weeks-grid');
+      weeksGrid.innerHTML = student.weeks.map((paid, idx) => {
+        const rate = WEEKLY_RATES[idx];
+        const due = rate - paid;
+        const isComplete = due <= 0;
+        const isPending = pendingWeeks.has(idx);
+        const isPartial = paid > 0 && paid < rate;
+        const isSelected = selectedWeekIndices.has(idx);
+
+        if (isComplete) {
+          return `
+            <div class="rounded-xl p-2.5 border border-emerald-200 bg-emerald-50/80 text-emerald-900 flex flex-col justify-between select-none opacity-90">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">W${idx + 1}</span>
+                <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+              </div>
+              <div class="mt-2">
+                <div class="text-xs font-bold text-emerald-700">จ่ายแล้ว ${paid} บ.</div>
+                <div class="text-[10px] text-emerald-600">ครบเรียบร้อย</div>
+              </div>
+            </div>
+          `;
+        }
+
+        // ถ้าส่งสลิปแล้วรอเหรัญญิกตรวจสอบ -> ขึ้นสีเหลือง Pending และล็อกไม่ให้ส่งซ้ำ
+        if (isPending) {
+          return `
+            <div class="rounded-xl p-2.5 border border-amber-300 bg-amber-100/85 text-amber-950 flex flex-col justify-between select-none" title="ส่งสลิปแล้ว รอเหรัญญิกตรวจสอบ">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">W${idx + 1}</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+              </div>
+              <div class="mt-2">
+                <div class="text-xs font-bold text-amber-900">รอตรวจสอบ</div>
+                <div class="text-[10px] text-amber-800">ส่งสลิปแล้ว (${due} บ.)</div>
+              </div>
+            </div>
+          `;
+        }
+
+        // สัปดาห์ที่ค้างหรือจ่ายบางส่วน -> กดติ๊กเลือกได้
+        let cardStyle = '';
+        let statusLabel = '';
+        if (isSelected) {
+          cardStyle = 'border-blue-600 bg-blue-50/90 ring-2 ring-blue-500/25 text-blue-950';
+        } else if (isPartial) {
+          cardStyle = 'border-orange-300 bg-orange-50/80 hover:border-orange-400 text-orange-950';
+        } else {
+          cardStyle = 'border-rose-200 bg-rose-50/60 hover:border-rose-400 text-rose-950';
+        }
+
+        if (isPartial) {
+          statusLabel = `จ่ายแล้ว ${paid}/${rate} บ. (ขาด ${due} บ.)`;
+        } else {
+          statusLabel = `ค้างชำระ ${due} บ.`;
+        }
+
+        return `
+          <button
+            type="button"
+            onclick="toggleWeekSelection(${idx})"
+            class="text-left rounded-xl p-2.5 border transition-all flex flex-col justify-between cursor-pointer active:scale-95 ${cardStyle}"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-bold">W${idx + 1}</span>
+              <span class="w-4 h-4 rounded flex items-center justify-center border ${
+                isSelected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300'
+              }">
+                ${isSelected ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+              </span>
+            </div>
+            <div class="mt-2">
+              <div class="text-xs font-bold ${isSelected ? 'text-blue-700' : isPartial ? 'text-orange-800' : 'text-rose-700'}">
+                +${due} บาท
+              </div>
+              <div class="text-[10px] leading-tight mt-0.5 ${isSelected ? 'text-blue-600' : isPartial ? 'text-orange-700' : 'text-rose-600'}">
+                ${statusLabel}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      updatePaymentSummaryBox();
+      renderStudentHistory();
+    }
+
+    function toggleWeekSelection(idx) {
+      if (selectedWeekIndices.has(idx)) {
+        selectedWeekIndices.delete(idx);
+      } else {
+        selectedWeekIndices.add(idx);
+      }
+      renderStudentPaySection();
+    }
+
+    function selectAllUnpaidWeeks() {
+      const student = students.find(s => s.id === selectedStudentId);
+      const pendingWeeks = getPendingWeekSetForStudent(selectedStudentId);
+      if (!student) return;
+      selectedWeekIndices.clear();
+      student.weeks.forEach((paid, idx) => {
+        if (paid < WEEKLY_RATES[idx] && !pendingWeeks.has(idx)) {
+          selectedWeekIndices.add(idx);
+        }
+      });
+      renderStudentPaySection();
+    }
+
+    function clearSelectedWeeks() {
+      selectedWeekIndices.clear();
+      renderStudentPaySection();
+    }
+
+    function formatWeekRangeLabel(sortedIndices) {
+      if (sortedIndices.length === 0) return '';
+      const ranges = [];
+      let start = sortedIndices[0];
+      let prev = sortedIndices[0];
+
+      for (let i = 1; i < sortedIndices.length; i++) {
+        const curr = sortedIndices[i];
+        if (curr === prev + 1) {
+          prev = curr;
+        } else {
+          ranges.push(start === prev ? `W${start + 1}` : `W${start + 1}-W${prev + 1}`);
+          start = curr;
+          prev = curr;
+        }
+      }
+      ranges.push(start === prev ? `W${start + 1}` : `W${start + 1}-W${prev + 1}`);
+      return ranges.join(', ');
+    }
+
+    function updatePaymentSummaryBox() {
+      const student = students.find(s => s.id === selectedStudentId);
+      const sorted = Array.from(selectedWeekIndices).sort((a, b) => a - b);
+
+      let amountToPay = 0;
+      sorted.forEach(idx => {
+        amountToPay += (WEEKLY_RATES[idx] - student.weeks[idx]);
+      });
+
+      document.getElementById('pay-amount-display').textContent = amountToPay.toLocaleString();
+
+      const summaryEl = document.getElementById('pay-weeks-summary');
+      const noteInput = document.getElementById('transfer-note-input');
+
+      if (sorted.length === 0) {
+        summaryEl.textContent = getStudentRemainingTotal(student) === 0
+          ? 'คุณชำระครบทั้ง 20 สัปดาห์เรียบร้อยแล้ว'
+          : 'กรุณาเลือกสัปดาห์ที่ต้องการชำระทางด้านซ้าย';
+        noteInput.value = `ค่าห้อง 5/3 เลขที่ ${student.id} (${student.nickname})`;
+      } else {
+        const rangeText = formatWeekRangeLabel(sorted);
+        summaryEl.textContent = `ชำระ ${sorted.length} สัปดาห์ (${rangeText})`;
+        noteInput.value = `ค่าห้อง 5/3 เลขที่ ${student.id} (${student.nickname}) จ่าย ${rangeText} ยอด ${amountToPay} บาท`;
+      }
+    }
+
+    // =========================================================================
+    // 8. จัดการรูป QR Code, คัดลอกข้อความ และส่งหลักฐานการโอนเงิน
+    // =========================================================================
+    function handleQrImageError(imgEl) {
+      document.getElementById('qr-fallback-notice').classList.remove('hidden');
+    }
+
+    function handleCustomQrUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        const dataUrl = e.target.result;
+        customQrDataUrl = dataUrl;
+        document.getElementById('qr-image-display').src = dataUrl;
+        document.getElementById('download-qr-btn').href = dataUrl;
+        document.getElementById('qr-fallback-notice').classList.add('hidden');
+        if (isTreasurerAuthenticated && isCloudConnected) {
+          await persistStudentsToCloud();
+        }
+        showToast('แสดงรูป QR Code ต้นฉบับเรียบร้อยแล้ว', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function notifyQrDownload() {
+      showToast('กำลังบันทึกรูป QR Code สำหรับสแกนในแอปธนาคาร', 'success');
+    }
+
+    function copyTransferNote() {
+      const input = document.getElementById('transfer-note-input');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('คัดลอกข้อความแจ้งโอนเรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        showToast('ไม่สามารถคัดลอกอัตโนมัติ กรุณากดคัดลอกในช่องข้อความ', 'error');
+      }
+    }
+
+    function previewSlipImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // ย่อขนาดรูปสลิปอัตโนมัติก่อนบันทึก เพื่อไม่ให้เกินลิมิตเอกสาร Firestore (1MB)
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxW = 550;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentSlipBase64 = canvas.toDataURL('image/jpeg', 0.72);
+
+          document.getElementById('slip-preview-img').src = currentSlipBase64;
+          document.getElementById('slip-preview-box').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearSlipPreview() {
+      currentSlipBase64 = '';
+      document.getElementById('slip-file-input').value = '';
+      document.getElementById('slip-preview-box').classList.add('hidden');
+      document.getElementById('slip-preview-img').src = '';
+    }
+
+    async function submitPaymentReport(event) {
+      event.preventDefault();
+      const student = students.find(s => s.id === selectedStudentId);
+      const sorted = Array.from(selectedWeekIndices).sort((a, b) => a - b);
+
+      if (sorted.length === 0) {
+        showToast('กรุณาติ๊กเลือกสัปดาห์ที่ต้องการชำระอย่างน้อย 1 สัปดาห์', 'error');
+        return;
+      }
+      if (!currentSlipBase64) {
+        showToast('กรุณาอัปโหลดรูปสลิปโอนเงินก่อนกดส่งหลักฐาน', 'error');
+        return;
+      }
+
+      // คำนวณยอดเงินจากอัตราจริงเท่านั้น (ป้องกันการแก้ไขตัวเลขจากฝั่งหน้าเว็บ)
+      let amount = 0;
+      sorted.forEach(idx => {
+        amount += (WEEKLY_RATES[idx] - student.weeks[idx]);
+      });
+
+      const transferTime = document.getElementById('transfer-time').value || 'ไม่ระบุเวลา';
+      const refTail = (document.getElementById('transfer-ref-tail').value || '').trim();
+      const rangeLabel = formatWeekRangeLabel(sorted);
+
+      const submitBtn = document.getElementById('submit-slip-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'กำลังส่งหลักฐาน...';
+
+      try {
+        const newReport = {
+          reportId: String(Date.now()),
+          studentId: student.id,
+          studentName: student.name,
+          nickname: student.nickname,
+          weekIndices: sorted,
+          weekLabel: rangeLabel,
+          amount: amount,
+          transferTime: transferTime,
+          refTail: refTail,
+          slipImage: currentSlipBase64,
+          status: 'pending',
+          rejectReason: '',
+          submittedByUid: currentUser ? currentUser.uid : 'local-student',
+          createdAt: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }),
+          createdAtMs: Date.now()
+        };
+
+        if (isCloudConnected && db && currentUser) {
+          const reportsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'room53_reports');
+          await addDoc(reportsColRef, newReport);
+        } else {
+          paymentReports.unshift(newReport);
+        }
+
+        selectedWeekIndices.clear();
+        clearSlipPreview();
+        document.getElementById('transfer-ref-tail').value = '';
+        refreshAllViews();
+
+        showToast(`ส่งหลักฐานยอด ${amount} บาท (${rangeLabel}) เรียบร้อย! สถานะขึ้น "รอเหรัญญิกตรวจสอบ"`, 'success');
+      } catch (err) {
+        console.error('Submit report error:', err);
+        showToast('เกิดข้อผิดพลาดในการส่งสลิป กรุณาลองใหม่อีกครั้ง', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'ส่งหลักฐานการโอนเงิน';
+      }
+    }
+
+    function renderStudentHistory() {
+      const box = document.getElementById('student-history-box');
+      const list = document.getElementById('student-history-list');
+      const myReports = paymentReports.filter(r => r.studentId === selectedStudentId);
+
+      if (myReports.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      list.innerHTML = myReports.map(r => {
+        let badge = '';
+        if (r.status === 'pending') {
+          badge = `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-semibold border border-amber-300">รอเหรัญญิกตรวจสอบ</span>`;
+        } else if (r.status === 'approved') {
+          badge = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold">อนุมัติแล้ว</span>`;
+        } else {
+          badge = `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-semibold">ปฏิเสธ${r.rejectReason ? `: ${r.rejectReason}` : ''}</span>`;
+        }
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-800">${r.weekLabel} • ยอด ${r.amount} บาท</div>
+              <div class="text-[11px] text-slate-500">เวลาโอน ${r.transferTime} น.${r.refTail ? ` • อ้างอิงท้าย ${r.refTail}` : ''} (${r.createdAt})</div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${r.slipImage ? `<button type="button" onclick="openSlipModal('${r.reportId}')" class="text-blue-600 underline text-[11px] font-medium">ดูสลิป</button>` : ''}
+              ${badge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. แท็บ 2: ตารางเช็กยอดทั้งห้อง (Read-Only สำหรับสมาชิกห้อง)
+    // =========================================================================
+    function renderOverviewStats() {
+      const totalGoal = students.length * TOTAL_TARGET_PER_STUDENT;
+      let totalCollected = 0;
+      let completeCount = 0;
+      let zeroCount = 0;
+      let partialStudentsCount = 0;
+
+      students.forEach(s => {
+        const paid = getStudentPaidTotal(s);
+        totalCollected += paid;
+        if (paid >= TOTAL_TARGET_PER_STUDENT) completeCount++;
+        else if (paid === 0) zeroCount++;
+        else partialStudentsCount++;
+      });
+
+      const totalRemaining = totalGoal - totalCollected;
+      const pct = ((totalCollected / totalGoal) * 100).toFixed(2);
+
+      const statsGrid = document.getElementById('overview-stats-grid');
+      statsGrid.innerHTML = `
+        <div class="col-span-2 lg:col-span-2 bg-gradient-to-br from-[#1E466E] to-[#135D66] text-white rounded-2xl p-4 sm:p-5 shadow-sm">
+          <p class="text-xs sm:text-sm text-blue-100">ยอดเก็บได้แล้วทั้งห้อง (อนุมัติแล้ว)</p>
+          <div class="text-2xl sm:text-3xl font-extrabold mt-1">
+            ${totalCollected.toLocaleString()} <span class="text-sm sm:text-base font-normal text-blue-100">/ ${totalGoal.toLocaleString()} บาท</span>
+          </div>
+          <div class="mt-2.5 flex items-center gap-2">
+            <div class="flex-1 h-2 bg-white/20 rounded-full overflow-hidden">
+              <div class="h-full bg-[#00A950]" style="width: ${pct}%"></div>
+            </div>
+            <span class="text-xs font-bold">${pct}%</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <p class="text-xs text-slate-500">ยอดคงค้างรวม (W20)</p>
+          <p class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1">${totalRemaining.toLocaleString()} <span class="text-xs font-normal text-slate-500">บ.</span></p>
+          <p class="text-[11px] text-slate-400 mt-1">จากนักเรียนที่ยังไม่ครบ ${40 - completeCount} คน</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <p class="text-xs text-slate-500">จ่ายครบ 280 บ. แล้ว</p>
+          <p class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">${completeCount} <span class="text-xs font-normal text-slate-500">คน</span></p>
+          <p class="text-[11px] text-slate-400 mt-1">กำลังทยอยจ่าย ${partialStudentsCount} คน</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <p class="text-xs text-slate-500">ยังไม่มียอดชำระ</p>
+          <p class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">${zeroCount} <span class="text-xs font-normal text-slate-500">คน</span></p>
+          <p class="text-[11px] text-slate-400 mt-1">จากทั้งหมด 40 คน</p>
+        </div>
+      `;
+    }
+
+    function setOverviewFilter(filterType) {
+      overviewFilter = filterType;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        if (btn.dataset.filter === filterType) {
+          btn.className = 'filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1E466E] text-white transition-all';
+        } else {
+          btn.className = 'filter-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
+        }
+      });
+      renderOverviewTable();
+    }
+
+    function renderOverviewTable() {
+      const query = (document.getElementById('overview-search-input').value || '').trim().toLowerCase();
+
+      const filtered = students.filter(s => {
+        const rem = getStudentRemainingTotal(s);
+        const pendingSet = getPendingWeekSetForStudent(s.id);
+
+        if (overviewFilter === 'unpaid' && rem === 0) return false;
+        if (overviewFilter === 'paid280' && rem > 0) return false;
+        if (overviewFilter === 'pending' && pendingSet.size === 0) return false;
+        if (overviewFilter === 'special' && !hasSpecialStatus(s)) return false;
+
+        if (query) {
+          const match = String(s.id) === query ||
+                        s.name.toLowerCase().includes(query) ||
+                        s.nickname.toLowerCase().includes(query);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('overview-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="25" class="py-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered.map(s => {
+          const paidTotal = getStudentPaidTotal(s);
+          const remTotal = getStudentRemainingTotal(s);
+          const pendingSet = getPendingWeekSetForStudent(s.id);
+
+          const weekCells = s.weeks.map((val, idx) => {
+            const rate = WEEKLY_RATES[idx];
+            if (val >= rate) {
+              return `<td class="px-2 py-2.5 text-center bg-emerald-50/40 text-emerald-700 font-medium">${val}</td>`;
+            } else if (pendingSet.has(idx)) {
+              return `<td class="px-1.5 py-2.5 text-center bg-amber-100 text-amber-900 font-bold text-[11px]" title="ส่งสลิปแล้ว รอเหรัญญิกตรวจสอบ">รอตรวจ</td>`;
+            } else if (val > 0) {
+              return `<td class="px-2 py-2.5 text-center bg-orange-100/80 text-orange-900 font-bold" title="จ่ายบางส่วน (${val}/${rate} บ.)">${val}</td>`;
+            } else {
+              return `<td class="px-2 py-2.5 text-center bg-rose-50/40 text-rose-400">-</td>`;
+            }
+          }).join('');
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition-colors">
+              <td class="sticky left-0 z-10 bg-white px-3 py-2.5 text-center font-bold text-slate-700 border-r border-slate-200">${s.id}</td>
+              <td class="sticky left-12 z-10 bg-white px-3 py-2.5 font-medium text-slate-800 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                ${s.name} <span class="text-slate-500 font-normal">(${s.nickname})</span>
+              </td>
+              <td class="px-3 py-2.5 text-right font-bold text-emerald-700 bg-emerald-50/30">${paidTotal}</td>
+              <td class="px-3 py-2.5 text-right font-bold ${remTotal === 0 ? 'text-slate-400' : 'text-rose-600'} bg-rose-50/30 border-r border-slate-200">${remTotal}</td>
+              ${weekCells}
+              <td class="px-3 py-2.5 text-center">
+                <button
+                  type="button"
+                  onclick="goToPayStudent(${s.id})"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                    remTotal === 0
+                      ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      : 'bg-[#00A950] text-white hover:bg-[#007A3D]'
+                  } transition-all"
+                >
+                  ${remTotal === 0 ? 'ดูข้อมูล' : 'จ่ายเงิน'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const weeklyTotals = Array(20).fill(0);
+      let sumPaidAll = 0;
+      let sumRemAll = 0;
+      students.forEach(s => {
+        sumPaidAll += getStudentPaidTotal(s);
+        sumRemAll += getStudentRemainingTotal(s);
+        s.weeks.forEach((v, idx) => weeklyTotals[idx] += v);
+      });
+
+      const tfoot = document.getElementById('overview-table-foot');
+      tfoot.innerHTML = `
+        <tr>
+          <td class="sticky left-0 z-10 bg-slate-100 px-3 py-3 text-center border-r border-slate-200">รวม</td>
+          <td class="sticky left-12 z-10 bg-slate-100 px-3 py-3 border-r border-slate-200">ยอดรวมทั้งห้อง (40 คน)</td>
+          <td class="px-3 py-3 text-right text-emerald-800 bg-emerald-100/60">${sumPaidAll.toLocaleString()}</td>
+          <td class="px-3 py-3 text-right text-rose-800 bg-rose-100/60 border-r border-slate-200">${sumRemAll.toLocaleString()}</td>
+          ${weeklyTotals.map(wt => `<td class="px-2 py-3 text-center text-slate-700">${wt}</td>`).join('')}
+          <td class="px-3 py-3"></td>
+        </tr>
+      `;
+    }
+
+    function goToPayStudent(id) {
+      selectStudentById(id);
+      switchTab('pay');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 10. แท็บ 3: โหมดเหรัญญิก (อนุมัติ/ปฏิเสธสลิป, แก้ไขยอด, Audit Log, Export)
+    // =========================================================================
+    function updatePendingBadge() {
+      const pendingCount = paymentReports.filter(r => r.status === 'pending').length;
+      const badge = document.getElementById('pending-badge');
+      const countLabel = document.getElementById('treasurer-pending-count');
+      const loginDot = document.getElementById('login-btn-pending-dot');
+
+      if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+        if (loginDot) loginDot.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+        if (loginDot) loginDot.classList.add('hidden');
+      }
+      if (countLabel) {
+        countLabel.textContent = `${pendingCount} รายการรอตรวจ`;
+      }
+    }
+
+    function renderPendingReports() {
+      if (!isTreasurerAuthenticated) return;
+      updatePendingBadge();
+      const container = document.getElementById('pending-reports-container');
+
+      if (paymentReports.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-xs sm:text-sm text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีรายการแจ้งโอนเงินเข้ามาในระบบ</div>`;
+        return;
+      }
+
+      container.innerHTML = paymentReports.map(r => {
+        const isPending = r.status === 'pending';
+        return `
+          <div class="p-4 rounded-xl border ${isPending ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm text-slate-800">เลขที่ ${r.studentId} ${r.studentName} (${r.nickname})</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1E466E] text-white">${r.amount} บาท</span>
+              </div>
+              <p class="text-xs text-slate-600">รายการ: <strong>${r.weekLabel}</strong> • เวลาโอน: ${r.transferTime} น.${r.refTail ? ` • อ้างอิงท้าย: ${r.refTail}` : ''} • ส่งเมื่อ: ${r.createdAt}</p>
+              ${r.status === 'rejected' && r.rejectReason ? `<p class="text-xs text-rose-600 font-medium">เหตุผลที่ปฏิเสธ: ${r.rejectReason}</p>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${r.slipImage ? `
+                <button type="button" onclick="openSlipModal('${r.reportId}')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">
+                  ดูรูปสลิป
+                </button>
+              ` : ''}
+
+              ${isPending ? `
+                <button type="button" onclick="approveReport('${r.reportId}')" class="px-3.5 py-1.5 rounded-xl bg-[#00A950] hover:bg-[#007A3D] text-white text-xs font-semibold shadow-xs">
+                  อนุมัติยอดเงิน
+                </button>
+                <button type="button" onclick="openRejectSlipModal('${r.reportId}')" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">
+                  ปฏิเสธสลิป
+                </button>
+              ` : `
+                <span class="px-3 py-1 rounded-xl text-xs font-bold ${r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                  ${r.status === 'approved' ? 'อนุมัติแล้ว' : 'ปฏิเสธแล้ว'}
+                </span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function approveReport(reportId) {
+      if (!isTreasurerAuthenticated) {
+        showToast('ไม่มีสิทธิ์อนุมัติ: กรุณาเข้าสู่ระบบเหรัญญิก', 'error');
+        return;
+      }
+
+      const report = paymentReports.find(r => String(r.reportId) === String(reportId));
+      if (!report || report.status !== 'pending') return;
+
+      const student = students.find(s => s.id === report.studentId);
+      const changesSummary = [];
+
+      if (student) {
+        report.weekIndices.forEach(idx => {
+          const oldVal = student.weeks[idx];
+          const newVal = WEEKLY_RATES[idx];
+          student.weeks[idx] = newVal;
+          changesSummary.push(`W${idx + 1}: ${oldVal}→${newVal}`);
+        });
+        await persistStudentsToCloud();
+      }
+
+      report.status = 'approved';
+      if (isCloudConnected && db && report.docId) {
+        const repDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_reports', report.docId);
+        await updateDoc(repDocRef, { status: 'approved' });
+      }
+
+      await writeAuditLog(
+        'APPROVE_SLIP',
+        `อนุมัติสลิป เลขที่ ${report.studentId} (${report.nickname}) ยอด +${report.amount} บาท [${changesSummary.join(', ')}]`
+      );
+
+      refreshAllViews();
+      showToast(`อนุมัติยอด ${report.amount} บาท ของ ${report.nickname} เรียบร้อยแล้ว`, 'success');
+    }
+
+    function openRejectSlipModal(reportId) {
+      if (!isTreasurerAuthenticated) return;
+      document.getElementById('reject-report-id').value = reportId;
+      document.getElementById('reject-reason-input').value = '';
+      document.getElementById('reject-slip-modal').classList.remove('hidden');
+    }
+
+    function closeRejectSlipModal() {
+      document.getElementById('reject-slip-modal').classList.add('hidden');
+    }
+
+    async function confirmRejectSlip(event) {
+      event.preventDefault();
+      if (!isTreasurerAuthenticated) return;
+
+      const reportId = document.getElementById('reject-report-id').value;
+      const reason = document.getElementById('reject-reason-input').value.trim();
+      const report = paymentReports.find(r => String(r.reportId) === String(reportId));
+      if (!report) return;
+
+      report.status = 'rejected';
+      report.rejectReason = reason;
+
+      if (isCloudConnected && db && report.docId) {
+        const repDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'room53_reports', report.docId);
+        await updateDoc(repDocRef, { status: 'rejected', rejectReason: reason });
+      }
+
+      await writeAuditLog(
+        'REJECT_SLIP',
+        `ปฏิเสธสลิป เลขที่ ${report.studentId} (${report.nickname}) ยอด ${report.amount} บาท (${report.weekLabel}) เหตุผล: ${reason}`
+      );
+
+      closeRejectSlipModal();
+      refreshAllViews();
+      showToast('ปฏิเสธรายการแจ้งโอนและแจ้งเหตุผลเรียบร้อยแล้ว', 'info');
+    }
+
+    function populateTreasurerDropdown() {
+      const select = document.getElementById('treasurer-student-select');
+      if (!select) return;
+      const currentVal = select.value || selectedStudentId;
+      select.innerHTML = students.map(s => {
+        const paid = getStudentPaidTotal(s);
+        return `<option value="${s.id}">เลขที่ ${s.id} - ${s.name} (${s.nickname}) [รวม ${paid}/280 บ.]</option>`;
+      }).join('');
+      select.value = currentVal;
+    }
+
+    function renderTreasurerEditor() {
+      if (!isTreasurerAuthenticated) return;
+      const select = document.getElementById('treasurer-student-select');
+      const id = Number(select.value || 1);
+      const student = students.find(s => s.id === id);
+      if (!student) return;
+
+      const paidTotal = getStudentPaidTotal(student);
+      const remTotal = getStudentRemainingTotal(student);
+
+      const panel = document.getElementById('treasurer-editor-panel');
+      panel.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h4 class="font-bold text-slate-800">เลขที่ ${student.id} ${student.name} (${student.nickname})</h4>
+            <p class="text-xs text-slate-500">ยอดรวมปัจจุบัน: <strong class="text-emerald-700">${paidTotal} บาท</strong> | คงค้าง: <strong class="text-rose-600">${remTotal} บาท</strong></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setTreasurerRangeStudent(${student.id}, 0, 15)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+              เติมเต็มถึง W16 (220 บ.)
+            </button>
+            <button type="button" onclick="setTreasurerFullStudent(${student.id})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+              เติมเต็มครบทั้ง 20 สัปดาห์ (280 บ.)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-10 gap-2.5">
+          ${student.weeks.map((val, idx) => {
+            const rate = WEEKLY_RATES[idx];
+            return `
+              <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-700">W${idx + 1}</span>
+                  <span class="text-[10px] text-slate-400">เต็ม ${rate}</span>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  max="${rate}"
+                  value="${val}"
+                  onchange="updateStudentWeekDirect(${student.id}, ${idx}, this.value)"
+                  class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-sm focus:border-[#00A950] outline-none ${
+                    val >= rate ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : val > 0 ? 'bg-amber-50 text-amber-800 border-amber-300' : 'text-slate-700'
+                  }"
+                />
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    async function updateStudentWeekDirect(studentId, weekIdx, rawVal) {
+      if (!isTreasurerAuthenticated) {
+        showToast('ไม่มีสิทธิ์แก้ไข: กรุณาเข้าสู่ระบบเหรัญญิก', 'error');
+        return;
+      }
+
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const rate = WEEKLY_RATES[weekIdx];
+      let num = Number(rawVal);
+      if (isNaN(num) || num < 0) num = 0;
+      if (num > rate) num = rate;
+
+      const oldVal = student.weeks[weekIdx];
+      if (oldVal === num) return;
+
+      student.weeks[weekIdx] = num;
+      await persistStudentsToCloud();
+      await writeAuditLog(
+        'EDIT_CELL',
+        `แก้ไขยอด เลขที่ ${student.id} (${student.nickname}) ช่อง W${weekIdx + 1}: ${oldVal} บาท → ${num} บาท`
+      );
+
+      refreshAllViews();
+      showToast(`บันทึกยอด W${weekIdx + 1} ของ ${student.nickname} (${oldVal} → ${num} บาท) แล้ว`, 'success');
+    }
+
+    async function setTreasurerRangeStudent(studentId, startIdx, endIdx) {
+      if (!isTreasurerAuthenticated) return;
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const oldTotal = getStudentPaidTotal(student);
+
+      for (let i = startIdx; i <= endIdx; i++) {
+        student.weeks[i] = WEEKLY_RATES[i];
+      }
+      const newTotal = getStudentPaidTotal(student);
+
+      await persistStudentsToCloud();
+      await writeAuditLog(
+        'BULK_UPDATE',
+        `อัปเดตยอด เลขที่ ${student.id} (${student.nickname}) ช่วง W${startIdx + 1}–W${endIdx + 1}: รวม ${oldTotal} → ${newTotal} บาท`
+      );
+
+      refreshAllViews();
+      showToast(`อัปเดตยอด ${student.nickname} ถึง W${endIdx + 1} เรียบร้อย`, 'success');
+    }
+
+    async function setTreasurerFullStudent(studentId) {
+      await setTreasurerRangeStudent(studentId, 0, 19);
+    }
+
+    function renderAuditLogs() {
+      const container = document.getElementById('audit-log-container');
+      const countEl = document.getElementById('audit-log-count');
+      if (!container) return;
+
+      countEl.textContent = `${auditLogs.length} รายการ`;
+      if (auditLogs.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">ยังไม่มีประวัติการแก้ไขยอดเงิน</div>`;
+        return;
+      }
+
+      container.innerHTML = auditLogs.map(log => `
+        <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px] font-bold">${log.actionType}</span>
+            <span class="text-slate-800 font-medium">${log.detailText}</span>
+          </div>
+          <span class="text-[11px] text-slate-400 shrink-0">${log.createdAt}</span>
+        </div>
+      `).join('');
+    }
+
+    function exportToCSV() {
+      const headers = [
+        'เลขที่', 'ชื่อ-นามสกุล', 'ชื่อเล่น',
+        'Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5(st15)',
+        'Week 6', 'Week 7', 'Week 8', 'Week 9', 'Week 10',
+        'Week 11', 'Week 12', 'Week 13', 'Week 14', 'Week 15',
+        'Week 16', 'Week 17', 'Week 18', 'Week 19', 'Week 20',
+        'รวมจ่ายแล้ว (บาท)', 'คงค้างถึง W20 (บาท)'
+      ];
+
+      const rows = students.map(s => {
+        const paid = getStudentPaidTotal(s);
+        const rem = getStudentRemainingTotal(s);
+        return [
+          s.id,
+          `"${s.name}"`,
+          `"${s.nickname}"`,
+          ...s.weeks,
+          paid,
+          rem
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `เงินห้อง5_3_อัปเดต_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อย สามารถนำไปอัปเดตลง Google Sheets "เงินห้อง5.3" ได้ทันที', 'success');
+    }
+
+    // =========================================================================
+    // 11. Modals เสริม (Reset, Slip Viewer, Google Apps Script Code.gs) & Toast
+    // =========================================================================
+    function openResetModal() {
+      if (!isTreasurerAuthenticated) return;
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    async function confirmResetData() {
+      if (!isTreasurerAuthenticated) return;
+      students = JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+      await persistStudentsToCloud();
+      await writeAuditLog('RESET_DATA', 'รีเซ็ตตัวเลขทั้ง 40 คนกลับเป็นข้อมูลตั้งต้นจาก Google Sheets "เงินห้อง5.3" (7,750 บาท)');
+
+      closeResetModal();
+      refreshAllViews();
+      showToast('รีเซ็ตข้อมูลกลับเป็นค่าตั้งต้น 7,750 บาท เรียบร้อยแล้ว', 'success');
+    }
+
+    function openSlipModal(reportId) {
+      const report = paymentReports.find(r => String(r.reportId) === String(reportId));
+      if (!report || !report.slipImage) return;
+      document.getElementById('slip-modal-img').src = report.slipImage;
+      document.getElementById('slip-modal').classList.remove('hidden');
+    }
+
+    function closeSlipModal() {
+      document.getElementById('slip-modal').classList.add('hidden');
+    }
+
+    function openAppsScriptModal() {
+      const codeArea = document.getElementById('apps-script-code-area');
+      codeArea.value = `/**
+ * Google Apps Script (Code.gs) สำหรับเชื่อมต่อชีต "เงินห้อง5.3"
+ * ตรวจสอบรหัสผ่านเหรัญญิกฝั่ง Server-Side ก่อนอนุญาตให้แก้ไขตัวเลขเงิน
+ */
+const SHEET_NAME = 'เงินห้อง5.3';
+const TREASURER_SECRET = '535899'; // แนะนำให้เปลี่ยนเป็นรหัสลับของคุณเอง
+
+function doGet(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const data = sheet.getRange('A2:V41').getValues();
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', rows: data }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const payload = JSON.parse(e.postData.contents);
+  
+  // ตรวจสอบรหัสผ่านเหรัญญิกฝั่ง Server-Side
+  if (payload.secret !== TREASURER_SECRET) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: 'Unauthorized: รหัสผ่านเหรัญญิกไม่ถูกต้อง' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const rowNumber = Number(payload.studentId) + 1; // เลขที่ 1 อยู่แถวที่ 2
+  const colNumber = Number(payload.weekIndex) + 3;  // Week 1 อยู่คอลัมน์ C (คอลัมน์ที่ 3)
+
+  sheet.getRange(rowNumber, colNumber).setValue(Number(payload.amount));
+
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'success', updatedRow: rowNumber, updatedCol: colNumber }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+      document.getElementById('apps-script-modal').classList.remove('hidden');
+    }
+
+    function closeAppsScriptModal() {
+      document.getElementById('apps-script-modal').classList.add('hidden');
+    }
+
+    function copyAppsScriptCode() {
+      const area = document.getElementById('apps-script-code-area');
+      area.select();
+      area.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('คัดลอกโค้ด Code.gs เรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        showToast('กรุณากด Ctrl+C เพื่อคัดลอกโค้ด', 'error');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      let bgClass = 'bg-slate-800 text-white';
+      if (type === 'success') bgClass = 'bg-[#007A3D] text-white border border-emerald-400/30';
+      if (type === 'error') bgClass = 'bg-rose-600 text-white border border-rose-400/30';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${bgClass}`;
+      toast.innerHTML = `
+        <span>${message}</span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-white/80 hover:text-white shrink-0">✕</button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    // Expose ฟังก์ชันทั้งหมดให้ HTML inline event handlers เรียกใช้งานได้
+    window.switchTab = switchTab;
+    window.handleSearchInput = handleSearchInput;
+    window.clearSearch = clearSearch;
+    window.selectStudentById = selectStudentById;
+    window.toggleWeekSelection = toggleWeekSelection;
+    window.selectAllUnpaidWeeks = selectAllUnpaidWeeks;
+    window.clearSelectedWeeks = clearSelectedWeeks;
+    window.handleQrImageError = handleQrImageError;
+    window.handleCustomQrUpload = handleCustomQrUpload;
+    window.notifyQrDownload = notifyQrDownload;
+    window.copyTransferNote = copyTransferNote;
+    window.previewSlipImage = previewSlipImage;
+    window.clearSlipPreview = clearSlipPreview;
+    window.submitPaymentReport = submitPaymentReport;
+    window.setOverviewFilter = setOverviewFilter;
+    window.renderOverviewTable = renderOverviewTable;
+    window.goToPayStudent = goToPayStudent;
+    window.openTreasurerLoginModal = openTreasurerLoginModal;
+    window.closeTreasurerLoginModal = closeTreasurerLoginModal;
+    window.handleTreasurerLoginSubmit = handleTreasurerLoginSubmit;
+    window.logoutTreasurer = logoutTreasurer;
+    window.openChangePasswordModal = openChangePasswordModal;
+    window.closeChangePasswordModal = closeChangePasswordModal;
+    window.handleChangePasswordSubmit = handleChangePasswordSubmit;
+    window.approveReport = approveReport;
+    window.openRejectSlipModal = openRejectSlipModal;
+    window.closeRejectSlipModal = closeRejectSlipModal;
+    window.confirmRejectSlip = confirmRejectSlip;
+    window.renderTreasurerEditor = renderTreasurerEditor;
+    window.updateStudentWeekDirect = updateStudentWeekDirect;
+    window.setTreasurerRangeStudent = setTreasurerRangeStudent;
+    window.setTreasurerFullStudent = setTreasurerFullStudent;
+    window.exportToCSV = exportToCSV;
+    window.openResetModal = openResetModal;
+    window.closeResetModal = closeResetModal;
+    window.confirmResetData = confirmResetData;
+    window.openSlipModal = openSlipModal;
+    window.closeSlipModal = closeSlipModal;
+    window.openAppsScriptModal = openAppsScriptModal;
+    window.closeAppsScriptModal = closeAppsScriptModal;
+    window.copyAppsScriptCode = copyAppsScriptCode;
+
+    // =========================================================================
+    // 12. เริ่มต้นทำงานเมื่อโหลดหน้าเว็บ
+    // =========================================================================
+    window.onload = function() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const timeInput = document.getElementById('transfer-time');
+      if (timeInput) timeInput.value = `${hh}:${mm}`;
+
+      populateStudentDropdown();
+      selectStudentById(1);
+      initFirebaseAndData();
+    };
+  </script>
+</body>
+</html>
